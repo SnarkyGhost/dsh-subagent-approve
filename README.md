@@ -1,46 +1,48 @@
 # dsh-subagent-approve
 
-**Parent-mediated approval for local DSH subagents.**
+[中文](./README.md) | [English](./README.en.md)
 
-DSH doesn't give a spawned subagent an interactive approval channel. A child is created with a fixed permission scope and its approval policy is pinned to `never`; a tool that needs approval fails closed instead of asking the person who started the work. `dsh-subagent-approve` restores that missing control plane without weakening the sandbox:
+**让本地 DSH 子代理拥有层层转交的审批通道。**
+
+DSH 启动子代理时会把权限范围固定下来，并把审批策略钉死在 `never`。子代理遇到需要审批的工具时只能 fail-closed，无法询问启动它的人。`dsh-subagent-approve` 只补上这条缺失的决策链，不替换 DSH 沙箱，也不自动放行：
 
 ```text
-child tool request
-  -> DSH approval/request
-  -> root session user question
-  -> allow once / allow this tool for this session / reject
-  -> DSH executes or fails closed
+子代理工具请求
+  -> DSH 原生 approval/request
+  -> 根会话 user question
+  -> 允许一次 / 本会话持续允许 / 拒绝
+  -> DSH 执行或 fail-closed
 ```
 
-It is not a sandbox replacement and it does not auto-approve anything.
+这不是沙箱，也不绕过 DSH 的权限系统。
 
-## Why it exists
+## 为什么需要它
 
-Subagents are useful precisely when they can do real work. The default fail-closed policy is safe, but it makes a delegated worker unable to surface a permission decision to the person who owns the task. This plugin adds only the missing decision path:
+子代理的价值在于能实际做事。默认的 fail-closed 策略是安全的，但它让被委派的子代理无法把权限决定交给真正负责这次任务的人。这个插件只增加这一条缺失的路径：
 
-- the subagent keeps its own DSH sandbox;
-- the user sees the child's request through the root conversation;
-- the user can decide once, remember the same child/tool for the current root session, or reject;
-- a missing parent, missing UI, timeout, abort, or malformed answer becomes a rejection.
+- 子代理继续在自己的 DSH 沙箱里运行；
+- 用户通过根会话看到子代理的审批请求；
+- 用户可以选择允许一次、同一子代理的同一工具在本会话内持续允许，或拒绝；
+- 父会话不存在、UI 不可用、超时、取消或返回格式错误时，一律按拒绝处理。
 
-## What it changes
+## 插件改变了什么
 
-| Layer | Behavior |
+| 层级 | 行为 |
 |---|---|
-| Permission preset | The child inherits the parent's native preset: `read-only`, `workspace-write`, `danger-full-access`, or `auto`. A parent in `custom` is normalized to the nearest native preset, so the child does not remain `custom`. |
-| Approval policy | Confined children (`read-only`, `workspace-write`) and `auto` children get `ask`. A full-access child keeps `never` because there is no confined boundary to approve. |
-| Live parent changes | A parent permission change is propagated to existing live children through `session/event`. |
-| UI freshness | A small client helper refreshes child projections about once per second, so the child permission chip updates without sending another message. |
-| Approval transport | Child `approval/request` is answered through the root session's `ctx.userQuestions.ask`. |
-| Missing/aborted UI | Rejects; never converts an unavailable answer into access. |
+| 权限预设 | 子代理继承父会话的原生预设：`read-only`、`workspace-write`、`danger-full-access` 或 `auto`。父会话是 `custom` 时，按底层沙箱模式归一到最接近的原生预设，避免子代理停在 `Custom`。 |
+| 审批策略 | `read-only`、`workspace-write` 和 `auto` 子代理使用 `ask`；`danger-full-access` 子代理保持 `never`，因为全权限没有需要审批的边界。 |
+| 父会话实时变化 | 父会话权限改变后，通过 `session/event` 同步到已存在的存活子代理。 |
+| UI 刷新 | 一个很小的客户端插件约每秒刷新子代理的 projection，让子对话的权限 chip 不需要等下一次输入才更新。 |
+| 审批传输 | 子代理的 `approval/request` 通过根会话的 `ctx.userQuestions.ask` 转交用户。 |
+| 缺失/取消 | 一律拒绝，绝不让 unavailable 变成允许。 |
 
-The plugin deliberately does **not** patch `dsh-subagent` source code and does not modify DSH's sandbox implementation.
+插件**不会**修改 `dsh-subagent` 的宿主源码，也不会改写 DSH 的沙箱实现。
 
-## Permission model
+## 权限模型
 
-### Preset inheritance
+### 预设继承
 
-The child gets the same native preset as its parent:
+子代理拿到与父会话相同的原生预设：
 
 ```text
 read-only          -> read-only
@@ -49,68 +51,68 @@ danger-full-access -> danger-full-access
 auto               -> auto
 ```
 
-If the parent's effective state is `custom`, the plugin maps the underlying sandbox mode to the closest native preset and asks the permission-preset service to write that preset into the child. This is what removes the confusing `Custom` label from child sessions.
+如果父会话的有效状态是 `custom`，插件会读取底层 sandbox/approval 状态，映射到最接近的原生预设，再写入子代理。这样 UI 里不会再出现子代理一直显示 `Custom` 的情况。
 
-### Approval bridge
+### 审批桥
 
-Only operations that actually raise DSH's native `approval/request` are bridged. This is a deliberate boundary:
+只有真正会触发 DSH 原生 `approval/request` 的操作才会经过审批桥。这个边界是刻意的：
 
-- native `pwsh`, `bash`, CUA, and other DSH tools that request escalation can be approved;
-- a tool with its own private sandbox that returns a hard denial without calling `approval/request` cannot be approved by this plugin.
+- DSH 原生 `pwsh`、`bash`、CUA 等会请求升权的工具可以走审批；
+- 自己实现私有沙箱、直接返回硬拒绝、完全不调用 `approval/request` 的工具，无法被这个插件放行。
 
-`dsh-ops` is one example of the latter. If `ops_bash` is the active shell, test the bridge with a native DSH shell, not with `ops_bash`.
+`dsh-ops` 就是后者的例子。如果当前只有 `ops_bash`，请改用 DSH 原生 shell 验证审批，不要用 `ops_bash`。
 
-### Session grant
+### 本会话持续批准
 
-The three answers are:
+三个选项：
 
-- **Allow once**: one `allowed-once` outcome for the current request;
-- **Allow this session**: the same root session + child + tool can proceed without another question while that root session remains live;
-- **Reject**: a final rejection.
+- **允许一次**：只对当前请求返回 `allowed-once`；
+- **本会话持续允许**：同一根会话、同一子代理、同一工具，在根会话存活期间不再重复询问；
+- **拒绝**：当前请求最终拒绝。
 
-The grant is keyed by root session, child session, and tool name. It is cleared when the root or child is disposed or the plugin unloads.
+授权范围是“根会话 + 子代理 + 工具名”。根会话或子代理销毁、插件卸载时清除。
 
-## Install
+## 安装
 
-Requirements: DSH `0.3.0-rc.4` or a compatible release with the `dsh-subagent`, `dsh-user-approval`, `dsh-permission-presets`, `dsh-user-questions`, and session-event services.
+要求 DSH `0.3.0-rc.4` 或包含 `dsh-subagent`、`dsh-user-approval`、`dsh-permission-presets`、`dsh-user-questions`、session-event 服务的兼容版本。
 
 ```powershell
-# Download the release tarball, then install it into a profile:
+# 下载 release 附件后，安装到目标 profile：
 dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.4.tgz
 ```
 
-Then refresh the DSH client page. A normal plugin update does not require a full desktop restart; the host plugin is hot-reloadable and the client refresh is a page refresh. A restart is only needed when the client bundle itself was not picked up.
+安装后刷新 DSH 客户端页面。普通插件更新不需要重启整个桌面应用；宿主插件可以热重载，客户端只需要页面刷新。只有客户端 bundle 没有被加载时，才需要重启 DSH。
 
-## Verify
+## 验证
 
 ```powershell
 cd dsh-subagent-approve
 npm test
 ```
 
-The test suite covers:
+测试覆盖：
 
-- preset/approval policy decisions;
-- fail-closed answers and malformed answers;
-- session grants and rejection;
-- live parent-preset propagation;
-- child cleanup on unload.
+- 预设与审批策略判断；
+- fail-closed、拒绝和非法回答；
+- 会话级授权与拒绝；
+- 父会话权限变化的实时同步；
+- 插件卸载时清理子代理状态。
 
-## Operational notes
+## 运行边界
 
-- This is an authorization bridge, not a security boundary. The DSH sandbox remains the enforcement layer.
-- Approval requests intentionally expose the tool name and the caller-provided reason; they do not replay tool arguments.
-- The bridge only covers local in-process DSH subagents. External providers such as ACP own their own approval systems.
-- A full-access child has no confined operation to approve; do not expect a popup for ordinary full-access writes.
+- 这是审批通道，不是新的安全边界；DSH 沙箱仍然是执行层。
+- 审批请求只暴露工具名和调用方提供的 reason，不重放工具参数。
+- 只覆盖 DSH 进程内的本地子代理；ACP 等外部 provider 有自己的审批系统。
+- 全权限子代理没有受限操作需要审批；普通全权限写入不会弹窗。
 
-## Design goals
+## 设计目标
 
-1. Keep DSH's native sandbox and approval vocabulary.
-2. Never auto-approve, never widen a scope silently.
-3. Make the child's permission state match the parent's, including UI-visible presets.
-4. Fail closed when the user or parent is unavailable.
-5. Stay a small, auditable plugin rather than another permission patch layer.
+1. 保持 DSH 原生沙箱和审批词汇。
+2. 永不自动批准，永不静默扩权。
+3. 让子代理的权限状态与父会话一致，包括 UI 可见的 preset。
+4. 父会话/用户不可用时 fail-closed。
+5. 保持小而可审计，不引入另一层权限补丁。
 
-## License
+## 许可证
 
-MIT. See [LICENSE](./LICENSE).
+MIT，详见 [LICENSE](./LICENSE)。
