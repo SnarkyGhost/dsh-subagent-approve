@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6
+
+- Injected the client `sessions` service before reading session projections.
+
+## 0.1.5
+
+- Fixed the client bundle loader registration so the DSH client can mount the child-projection refresh helper.
+
 ## 0.1.4
 
 - Added the client-side child projection refresher so permission chips update without another message.
