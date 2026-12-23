@@ -1,0 +1,6 @@
+- insert:
+    - id: dsh-subagent-approve
+      name: dsh-subagent-approve
+      config:
+        timeoutMs: 300000
+        sessionGrant: true

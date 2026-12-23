@@ -1,0 +1,54 @@
+{
+  "name": "dsh-subagent-approve",
+  "version": "0.1.4",
+  "description": "Parent-mediated approval channel for local DSH subagents: native preset inheritance, fail-closed user decisions, and real-time child UI refresh.",
+  "type": "module",
+  "main": "lib/index.js",
+  "scripts": {
+    "test": "node test/bridge.test.mjs && node test/integration.test.mjs"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.2.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SnarkyGhost/dsh-subagent-approve.git"
+  },
+  "homepage": "https://github.com/SnarkyGhost/dsh-subagent-approve",
+  "bugs": {
+    "url": "https://github.com/SnarkyGhost/dsh-subagent-approve/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "subagent",
+    "approval",
+    "permissions",
+    "sandbox",
+    "ai-agents"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller"
+      ]
+    }
+  }
+}
