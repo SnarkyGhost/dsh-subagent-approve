@@ -53,6 +53,10 @@ auto               -> auto
 
 如果父会话的有效状态是 `custom`，插件会读取底层 sandbox/approval 状态，映射到最接近的原生预设，再写入子代理。这样 UI 里不会再出现子代理一直显示 `Custom` 的情况。
 
+`auto`（自动审查）也按整 preset 继承：父会话是 `auto`，或自定义但等价于 `auto`（完全权限 + `ask`）时，子代理归到 `auto`，自动审查继续生效。
+
+父会话权限变化时，正在运行和已经结束的子会话都会同步；已结束的子会话通过持久会话写入，不需要等下一次恢复。父会话不变时，子会话可以自己改权限（用户 UI 或父 agent），恢复子会话不会把它的独立设置改回父会话。
+
 ### 审批桥
 
 只有真正会触发 DSH 原生 `approval/request` 的操作才会经过审批桥。这个边界是刻意的：
@@ -78,7 +82,7 @@ auto               -> auto
 
 ```powershell
 # 下载 release 附件后，安装到目标 profile：
-dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.4.tgz
+dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.7.tgz
 ```
 
 安装后刷新 DSH 客户端页面。普通插件更新不需要重启整个桌面应用；宿主插件可以热重载，客户端只需要页面刷新。只有客户端 bundle 没有被加载时，才需要重启 DSH。
@@ -95,7 +99,9 @@ npm test
 - 预设与审批策略判断；
 - fail-closed、拒绝和非法回答；
 - 会话级授权与拒绝；
-- 父会话权限变化的实时同步；
+- 父会话权限变化时对运行中和已结束子会话的同步；
+- 子会话恢复不覆盖独立权限；
+- 客户端只在父权限变化时重载已打开的子会话；
 - 插件卸载时清理子代理状态。
 
 ## 运行边界

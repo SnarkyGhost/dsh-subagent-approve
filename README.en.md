@@ -53,6 +53,10 @@ auto               -> auto
 
 If the parent's effective state is `custom`, the plugin maps the underlying sandbox mode to the closest native preset and asks the permission-preset service to write that preset into the child. This is what removes the confusing `Custom` label from child sessions.
 
+`auto` is inherited as a whole preset too: a parent on `auto`, or on a custom state equivalent to `auto` (`danger-full-access` + `ask`), gives the child `auto`, so Auto review stays active.
+
+When the parent permission changes, both running and finished children are synchronized; finished children are written through their persisted session log instead of waiting for a resume. When the parent does not change, a child may keep its own permission set through the UI or by the parent agent, and a resume does not restore the parent's preset over it.
+
 ### Approval bridge
 
 Only operations that actually raise DSH's native `approval/request` are bridged. This is a deliberate boundary:
@@ -78,7 +82,7 @@ Requirements: DSH `0.3.0-rc.4` or a compatible release with the `dsh-subagent`, 
 
 ```powershell
 # Download the release tarball, then install it into a profile:
-dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.4.tgz
+dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.7.tgz
 ```
 
 Then refresh the DSH client page. A normal plugin update does not require a full desktop restart; the host plugin is hot-reloadable and the client refresh is a page refresh. A restart is only needed when the client bundle itself was not picked up.
@@ -95,7 +99,9 @@ The test suite covers:
 - preset/approval policy decisions;
 - fail-closed answers and malformed answers;
 - session grants and rejection;
-- live parent-preset propagation;
+- live and cold parent-preset propagation;
+- resume preserving an independent child permission;
+- client resync only after the parent permission changes;
 - child cleanup on unload.
 
 ## Operational notes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7
+
+- 父会话权限变化时，已经结束的冷子会话也会写入持久会话日志，不再只在子会话恢复时更新。
+- 子会话恢复（resume）不再重新套用父预设，保留用户或父 agent 单独设置的权限；只有新建子会话才继承父预设。
+- 客户端改为监听父会话 `permissions` 投影变化，对已打开的子会话触发 `resync`，移除每秒调用 `refreshProjections` 的无效轮询。
+- 覆盖 `auto`（自动审查）预设；父会话为等价 auto 的自定义状态时，子会话也归到 auto。
+
 ## 0.1.6
 
 - Injected the client `sessions` service before reading session projections.

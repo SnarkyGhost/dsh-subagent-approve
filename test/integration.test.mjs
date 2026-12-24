@@ -52,7 +52,7 @@ const ctx = {
 };
 apply(ctx, { timeoutMs: 1000, sessionGrant: true });
 const created = handlers.get("agent/created");
-created({ agent: child });
+created({ agent: child, source: "startup" });
 await new Promise((resolve) => setTimeout(resolve, 10));
 assert.equal(policy, "ask");
 assert.equal(appliedPreset, "workspace-write");
