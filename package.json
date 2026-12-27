@@ -1,6 +1,6 @@
 {
   "name": "dsh-subagent-approve",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Parent-mediated approval channel for local DSH subagents: native preset inheritance, fail-closed user decisions, and real-time child UI refresh.",
   "type": "module",
   "main": "lib/index.js",
@@ -22,7 +22,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.1"

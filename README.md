@@ -78,11 +78,11 @@ auto               -> auto
 
 ## 安装
 
-要求 DSH `0.3.0-rc.4` 或包含 `dsh-subagent`、`dsh-user-approval`、`dsh-permission-presets`、`dsh-user-questions`、session-event 服务的兼容版本。
+要求 DSH `0.4.0-rc.1`，或仍提供 `dsh-subagent`、`dsh-user-approval`、`dsh-permission-presets`、`dsh-user-questions`、session-event 服务的后续兼容版本。0.3.x 请使用 0.1.7。
 
 ```powershell
 # 下载 release 附件后，安装到目标 profile：
-dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.7.tgz
+dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.8.tgz
 ```
 
 安装后刷新 DSH 客户端页面。普通插件更新不需要重启整个桌面应用；宿主插件可以热重载，客户端只需要页面刷新。只有客户端 bundle 没有被加载时，才需要重启 DSH。

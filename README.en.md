@@ -78,11 +78,11 @@ The grant is keyed by root session, child session, and tool name. It is cleared 
 
 ## Install
 
-Requirements: DSH `0.3.0-rc.4` or a compatible release with the `dsh-subagent`, `dsh-user-approval`, `dsh-permission-presets`, `dsh-user-questions`, and session-event services.
+Requirements: DSH `0.4.0-rc.1`, or a later release that still provides the `dsh-subagent`, `dsh-user-approval`, `dsh-permission-presets`, `dsh-user-questions`, and session-event services. Use 0.1.7 for DSH 0.3.x.
 
 ```powershell
 # Download the release tarball, then install it into a profile:
-dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.7.tgz
+dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.8.tgz
 ```
 
 Then refresh the DSH client page. A normal plugin update does not require a full desktop restart; the host plugin is hot-reloadable and the client refresh is a page refresh. A restart is only needed when the client bundle itself was not picked up.
