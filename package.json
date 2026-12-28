@@ -24,9 +24,6 @@
   "engines": {
     "dsh": "^0.4.0-rc.1"
   },
-  "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.2.1"
-  },
   "repository": {
     "type": "git",
     "url": "https://github.com/SnarkyGhost/dsh-subagent-approve.git"
