@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 let registration;
 let intervals = 0;
 const originalWindow = globalThis.window;
@@ -18,14 +20,60 @@ globalThis.setInterval = (...args) => {
 
 await import("../lib/client.js");
 
-let permissions = { preset: "workspace-write", sandbox: "workspace-write", approval: "ask" };
+let converge = true;
 const permissionListeners = new Set();
 const listListeners = new Set();
-const resynced = [];
-const retained = [];
-const released = [];
+const projectionCalls = [];
+
+// Client-side projection stores per session (what the views read).
+const stores = {
+  root: { permissions: { currentValue: "workspace-write" } },
+  child: { permissions: { currentValue: "workspace-write" } },
+};
+
+function makeStoreAccess(id) {
+  return {
+    faceOf(key) {
+      if (id === "root" && key === "permissions") {
+        return {
+          getSnapshot: () => stores.root.permissions,
+          subscribe(listener) {
+            permissionListeners.add(listener);
+            return () => permissionListeners.delete(listener);
+          },
+        };
+      }
+      if (id === "root" && key === "subagentCatalog") {
+        return { getSnapshot: () => [{ id: "child", mode: "continuable" }] };
+      }
+      if (key === "permissions") {
+        return { getSnapshot: () => stores[id].permissions, subscribe: () => () => {} };
+      }
+      return { getSnapshot: () => undefined, subscribe: () => () => {} };
+    },
+    seed(baseline) {
+      if (id === "child" && baseline?.values?.permissions) {
+        stores.child.permissions = baseline.values.permissions;
+      }
+    },
+  };
+}
 
 const state = { byId: { root: { sessionId: "root" } }, projectionsBySession: {} };
+const remote = {
+  session: {
+    async projections(request) {
+      projectionCalls.push(request);
+      if (!converge) {
+        return { ok: true, value: { kind: "sequenced", asOfSeq: projectionCalls.length, values: { permissions: stores.child.permissions } } };
+      }
+      return {
+        ok: true,
+        value: { kind: "sequenced", asOfSeq: 100 + projectionCalls.length, values: { permissions: { ...stores.root.permissions } } },
+      };
+    },
+  },
+};
 const sessions = {
   list: {
     getSnapshot: () => state,
@@ -35,64 +83,47 @@ const sessions = {
     },
   },
   binding(id) {
-    if (id === "root") {
-      return {
-        session: {
-          projections: {
-            faceOf(key) {
-              if (key === "permissions") {
-                return {
-                  getSnapshot: () => permissions,
-                  subscribe(listener) {
-                    permissionListeners.add(listener);
-                    return () => permissionListeners.delete(listener);
-                  },
-                };
-              }
-              if (key === "subagentCatalog") {
-                return { getSnapshot: () => [{ id: "child", mode: "continuable" }] };
-              }
-              return { getSnapshot: () => undefined };
-            },
-          },
-        },
-      };
-    }
-    if (id === "child") return { session: { resync: () => resynced.push(id) } };
+    if (id === "root") return { session: { projections: makeStoreAccess("root") } };
+    if (id === "child") return { session: { projections: makeStoreAccess("child") } };
     return undefined;
-  },
-  retain(id, options) {
-    retained.push([id, options.source, options.connection]);
-    return {
-      ready: Promise.resolve(),
-      release: () => released.push(id),
-    };
   },
 };
 
 const disposers = [];
 const ctx = {
   sessions,
+  remote,
   effect: (factory) => disposers.push(factory()),
 };
 
 const module = registration.factory(() => ({}));
-assert.deepEqual(module.inject, ["sessions"]);
+assert.deepEqual(module.inject, ["sessions", "remote", "remote:session"]);
 module.apply(ctx);
 
 assert.equal(intervals, 0, "client must not poll with setInterval");
-assert.equal(resynced.length, 0, "initial snapshot must not trigger a resync");
+assert.equal(projectionCalls.length, 0, "initial snapshot must not trigger a projection read");
 assert.equal(permissionListeners.size, 1, "the open parent permission face is watched");
 
-permissions = { preset: "danger-full-access", sandbox: "danger-full-access", approval: "ask" };
+stores.root.permissions = { currentValue: "danger-full-access" };
 for (const listener of permissionListeners) listener();
-assert.deepEqual(resynced, ["child"], "parent permission change must resync the open child");
+await sleep(40);
+assert.deepEqual(projectionCalls, [{ sessionId: "child" }], "parent change re-reads the child's projections");
+assert.equal(stores.child.permissions.currentValue, "danger-full-access");
+await sleep(300);
+assert.equal(projectionCalls.length, 1, "a converged child is not read again");
 
-permissions = { preset: "read-only", sandbox: "read-only", approval: "ask" };
+converge = false;
+stores.root.permissions = { currentValue: "auto" };
 for (const listener of permissionListeners) listener();
-assert.deepEqual(resynced, ["child", "child"], "each parent change resyncs once");
+await sleep(260);
+assert.ok(projectionCalls.length >= 2, "a child that has not caught up yet gets bounded retries");
+assert.deepEqual(projectionCalls.at(-1), { sessionId: "child" });
 
 for (const dispose of disposers) dispose();
+const afterDispose = projectionCalls.length;
+await sleep(600);
+assert.equal(projectionCalls.length, afterDispose, "dispose clears pending retries");
+
 globalThis.window = originalWindow;
 globalThis.setInterval = originalSetInterval;
-console.log("client live resync passed");
+console.log("client projection refresh passed");

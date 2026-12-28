@@ -30,9 +30,9 @@ Subagents are useful precisely when they can do real work. The default fail-clos
 | Layer | Behavior |
 |---|---|
 | Permission preset | The child inherits the parent's native preset: `read-only`, `workspace-write`, `danger-full-access`, or `auto`. A parent in `custom` is normalized to the nearest native preset, so the child does not remain `custom`. |
-| Approval policy | Confined children (`read-only`, `workspace-write`) and `auto` children get `ask`. A full-access child keeps `never` because there is no confined boundary to approve. |
-| Live parent changes | A parent permission change is propagated to existing live children through `session/event`. |
-| UI freshness | A small client helper refreshes child projections about once per second, so the child permission chip updates without sending another message. |
+| Approval policy | Confined children (`read-only`, `workspace-write`) and `auto` children get `ask`. A full-access child keeps `never` because there is no confined boundary to approve. An `auto` child must have its delegated `approval/policy=never` rewritten to `ask`, otherwise Auto review denials are final and the bridge never hears them. |
+| Live parent changes | A parent permission change is propagated through `session/event` to existing children and their descendants; a child that drifts from its parent is pulled back, and a resumed child re-aligns to the parent too. |
+| UI freshness | The client watches the parent `permissions` projection; on change it re-reads each open child's projections through the `session.projections` Remote and seeds the child's projection store, with bounded retries until the child matches the parent. |
 | Approval transport | Child `approval/request` is answered through the root session's `ctx.userQuestions.ask`. |
 | Missing/aborted UI | Rejects; never converts an unavailable answer into access. |
 
@@ -55,7 +55,9 @@ If the parent's effective state is `custom`, the plugin maps the underlying sand
 
 `auto` is inherited as a whole preset too: a parent on `auto`, or on a custom state equivalent to `auto` (`danger-full-access` + `ask`), gives the child `auto`, so Auto review stays active.
 
-When the parent permission changes, both running and finished children are synchronized; finished children are written through their persisted session log instead of waiting for a resume. When the parent does not change, a child may keep its own permission set through the UI or by the parent agent, and a resume does not restore the parent's preset over it.
+When the parent permission changes, both running and finished children are synchronized; finished children are written through their persisted session log instead of waiting for a resume.
+
+A child keeps no independent permission: it is pinned to its parent's current state, with the `permission/preset` identity, `sandbox` and `approval` all aligned (the derived `current()` name alone is not enough — official DSH reports `auto` + `never` as `auto`). A child rewritten from elsewhere (the child agent itself, an old entry point, an old log on resume) is pulled back on the next pass; a resumed child re-aligns to its parent too; an unreachable parent tightens the child to the tightest available preset (`read-only` first) instead of letting it widen.
 
 ### Approval bridge
 
@@ -82,7 +84,7 @@ Requirements: DSH `0.4.0-rc.1`, or a later release that still provides the `dsh-
 
 ```powershell
 # Download the release tarball, then install it into a profile:
-dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.8.tgz
+dsh plugin --profile desktop add .\dsh-subagent-approve-0.2.1.tgz
 ```
 
 Then refresh the DSH client page. A normal plugin update does not require a full desktop restart; the host plugin is hot-reloadable and the client refresh is a page refresh. A restart is only needed when the client bundle itself was not picked up.
@@ -100,8 +102,9 @@ The test suite covers:
 - fail-closed answers and malformed answers;
 - session grants and rejection;
 - live and cold parent-preset propagation;
-- resume preserving an independent child permission;
-- client resync only after the parent permission changes;
+- resumed children re-align to the parent; drifting children are pulled back; an orphaned child fails closed;
+- `auto` children get `approval=ask`;
+- the client refreshes child projections after a parent permission change, with bounded retries;
 - child cleanup on unload.
 
 ## Operational notes

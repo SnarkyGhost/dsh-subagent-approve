@@ -30,9 +30,9 @@ DSH 启动子代理时会把权限范围固定下来，并把审批策略钉死�
 | 层级 | 行为 |
 |---|---|
 | 权限预设 | 子代理继承父会话的原生预设：`read-only`、`workspace-write`、`danger-full-access` 或 `auto`。父会话是 `custom` 时，按底层沙箱模式归一到最接近的原生预设，避免子代理停在 `Custom`。 |
-| 审批策略 | `read-only`、`workspace-write` 和 `auto` 子代理使用 `ask`；`danger-full-access` 子代理保持 `never`，因为全权限没有需要审批的边界。 |
-| 父会话实时变化 | 父会话权限改变后，通过 `session/event` 同步到已存在的存活子代理。 |
-| UI 刷新 | 一个很小的客户端插件约每秒刷新子代理的 projection，让子对话的权限 chip 不需要等下一次输入才更新。 |
+| 审批策略 | `read-only`、`workspace-write` 和 `auto` 子代理使用 `ask`；`danger-full-access` 子代理保持 `never`，因为全权限没有需要审批的边界。`auto` 子会话必须把 `approval/policy` 从委派固定的 `never` 补写成 `ask`，否则自动审查的拒绝是终局、审批桥接不到。 |
+| 父会话实时变化 | 父会话权限改变后，通过 `session/event` 同步到已存在的子代理并级联到其后代；子会话的权限偏离父会话时会被拉回，从持久化恢复也按父会话重新对齐。 |
+| UI 刷新 | 客户端监听父会话的 `permissions` 投影；变化时对已打开的子会话直连 `session.projections` Remote 重新读取投影并写入子会话的投影 store，未与父会话一致时有界重试，让子对话的权限 chip 更新。 |
 | 审批传输 | 子代理的 `approval/request` 通过根会话的 `ctx.userQuestions.ask` 转交用户。 |
 | 缺失/取消 | 一律拒绝，绝不让 unavailable 变成允许。 |
 
@@ -55,7 +55,9 @@ auto               -> auto
 
 `auto`（自动审查）也按整 preset 继承：父会话是 `auto`，或自定义但等价于 `auto`（完全权限 + `ask`）时，子代理归到 `auto`，自动审查继续生效。
 
-父会话权限变化时，正在运行和已经结束的子会话都会同步；已结束的子会话通过持久会话写入，不需要等下一次恢复。父会话不变时，子会话可以自己改权限（用户 UI 或父 agent），恢复子会话不会把它的独立设置改回父会话。
+父会话权限变化时，正在运行和已经结束的子会话都会同步；已结束的子会话通过持久会话写入，不需要等下一次恢复。
+
+子会话不保留独立权限：它始终被钉在父会话当前的权限状态上，`permission/preset` 身份、`sandbox`、`approval` 三者都与父会话对齐（不能只看 `current()` 派生出的名字——官方会把 `auto` + `never` 也算成 `auto`）。子会话被外部改写（子代理自身、旧入口、恢复旧日志）时，会在下一拍被拉回父会话状态；子会话从持久化恢复时同样按父会话对齐；父会话不可达时收紧到最紧的可用预设（优先 `read-only`），不允许放大。
 
 ### 审批桥
 
@@ -82,7 +84,7 @@ auto               -> auto
 
 ```powershell
 # 下载 release 附件后，安装到目标 profile：
-dsh plugin --profile desktop add .\dsh-subagent-approve-0.1.8.tgz
+dsh plugin --profile desktop add .\dsh-subagent-approve-0.2.1.tgz
 ```
 
 安装后刷新 DSH 客户端页面。普通插件更新不需要重启整个桌面应用；宿主插件可以热重载，客户端只需要页面刷新。只有客户端 bundle 没有被加载时，才需要重启 DSH。
@@ -100,8 +102,9 @@ npm test
 - fail-closed、拒绝和非法回答；
 - 会话级授权与拒绝；
 - 父会话权限变化时对运行中和已结束子会话的同步；
-- 子会话恢复不覆盖独立权限；
-- 客户端只在父权限变化时重载已打开的子会话；
+- 子会话恢复也按父会话对齐；子会话偏离父会话会被拉回；父会话不可达时 fail-closed；
+- `auto` 子会话补写 `approval=ask`；
+- 客户端在父权限变化时刷新子会话投影并有界重试；
 - 插件卸载时清理子代理状态。
 
 ## 运行边界

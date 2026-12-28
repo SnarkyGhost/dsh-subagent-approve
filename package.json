@@ -1,11 +1,11 @@
 {
   "name": "dsh-subagent-approve",
-  "version": "0.1.8",
+  "version": "0.2.1",
   "description": "Parent-mediated approval channel for local DSH subagents: native preset inheritance, fail-closed user decisions, and real-time child UI refresh.",
   "type": "module",
   "main": "lib/index.js",
   "scripts": {
-    "test": "node test/bridge.test.mjs && node test/integration.test.mjs && node test/sync.test.mjs && node test/client.test.mjs"
+    "test": "node test/bridge.test.mjs && node test/integration.test.mjs && node test/sync.test.mjs && node test/inherit.test.mjs && node test/client.test.mjs"
   },
   "exports": {
     ".": "./lib/index.js",

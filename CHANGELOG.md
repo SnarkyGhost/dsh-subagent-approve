@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1
+
+- The client refresh no longer goes through `sessions.refreshProjections` (a one-shot loader that returns immediately once the child's projections are `ready`; after the first refresh the child chip froze on its previous value). It now calls the `session.projections` Remote for each open child and seeds the returned baseline into the child's projection store, with bounded retries until the child matches the parent.
+
+## 0.2.0
+
+- Children are pinned to their parent instead of keeping independent permissions: `permission/preset` identity, `sandbox` and `approval` are compared against the preset spec instead of the derived `current()` name.
+- Auto children now get the delegated `approval/policy=never` rewritten to `ask`, so Auto review denials reach the approval bridge instead of being final.
+- Resumed children re-align to the live parent; child drift is pulled back on the next pass; an unreachable parent fails closed to the tightest available preset.
+- The client refreshes child projections through `refreshProjections` after a parent permission change (bounded retries until convergent) instead of calling `resync`.
+
 ## 0.1.8
 
 - 兼容 DSH 0.4.0-rc.1：`engines.dsh` 更新为 `^0.4.0-rc.1`。

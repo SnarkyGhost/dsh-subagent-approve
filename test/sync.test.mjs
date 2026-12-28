@@ -147,12 +147,13 @@ function coldData() {
   const created = handlers.get("agent/created");
   await created({ agent: child, source: "resume" });
   await tick();
-  assert.equal(setCalls.length, 0, "resume must not overwrite an independently set child preset");
+  assert.equal(setCalls.length, 1, "a resumed child re-aligns to the parent preset");
+  assert.equal(setCalls[0].session, child.session);
+  assert.equal(setCalls[0].name, "workspace-write");
   await created({ agent: child, source: "startup" });
   await tick();
-  assert.equal(setCalls.length, 1, "new child inherits the parent preset");
-  assert.equal(setCalls[0].name, "workspace-write");
-  console.log("resume independence passed");
+  assert.equal(setCalls.length, 1, "one agent is aligned once per registered row");
+  console.log("resume inheritance passed");
 }
 
 {
