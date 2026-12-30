@@ -80,7 +80,7 @@ The grant is keyed by root session, child session, and tool name. It is cleared 
 
 ## Install
 
-Requirements: DSH `0.4.0-rc.1`, or a later release that still provides the `dsh-subagent`, `dsh-user-approval`, `dsh-permission-presets`, `dsh-user-questions`, and session-event services. Use 0.1.7 for DSH 0.3.x.
+Requirements: DSH `0.4.0-rc.2`, or a later release that still provides the `dsh-subagent`, `dsh-user-approval`, `dsh-permission-presets`, `dsh-user-questions`, and session-event services. 
 
 ```powershell
 # Download the release tarball, then install it into a profile:
