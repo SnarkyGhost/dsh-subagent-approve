@@ -80,7 +80,7 @@ auto               -> auto
 
 ## 安装
 
-要求 DSH `0.4.0-rc.1`，或仍提供 `dsh-subagent`、`dsh-user-approval`、`dsh-permission-presets`、`dsh-user-questions`、session-event 服务的后续兼容版本。0.3.x 请使用 0.1.7。
+要求 DSH `0.4.0-rc.2`，或仍提供 `dsh-subagent`、`dsh-user-approval`、`dsh-permission-presets`、`dsh-user-questions`、session-event 服务的后续兼容版本。
 
 ```powershell
 # 下载 release 附件后，安装到目标 profile：
